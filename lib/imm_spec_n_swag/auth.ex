@@ -29,7 +29,9 @@ defmodule ImmSpecNSwag.Auth do
   @doc """
   Puts a declaration's security, requirement text and x-auth on an OpenAPI operation.
   `:scheme` names the security scheme (config `:security_scheme`) and `:scopes` the module
-  whose `scopes/1` gives a declaration's scopes (config `:scopes`).
+  whose `scopes/1` gives a declaration's scopes (config `:scopes`). `:error` is the body schema of
+  the 401 a signed-out caller gets and the 403 of a caller without the declared access or role;
+  responses the action already documents are kept.
   """
   @spec operation(map(), term(), keyword()) :: map()
   def operation(op, declaration, opts \\ []) do
@@ -37,10 +39,34 @@ defmodule ImmSpecNSwag.Auth do
     scopes = Keyword.get_lazy(opts, :scopes, fn -> ImmSpecNSwag.get(:scopes) end)
 
     op
+    |> Map.put(:responses, op |> Map.get(:responses, %{}) |> refusals(declaration, opts[:error]))
     |> Map.put(:security, security(declaration, scheme, scopes))
     |> Map.put(:"x-auth", json(declaration))
     |> describe(requirement(declaration))
   end
+
+  defp refusals(responses, :public, _error), do: responses
+
+  defp refusals(responses, declaration, error) do
+    responses
+    |> Map.put_new("401", refusal("Unauthorized", error))
+    |> then(
+      &if(restricted?(declaration),
+        do: Map.put_new(&1, "403", refusal("Forbidden", error)),
+        else: &1
+      )
+    )
+  end
+
+  defp restricted?(:user), do: false
+
+  defp restricted?(declaration),
+    do: Enum.any?([:access, :scopes, :role], &Keyword.has_key?(declaration, &1))
+
+  defp refusal(description, nil), do: %{description: description}
+
+  defp refusal(description, error),
+    do: %{description: description, content: %{"application/json" => %{schema: error}}}
 
   defp security(:public, _scheme, _scopes), do: []
   defp security(:user, scheme, _scopes), do: [%{scheme => []}]

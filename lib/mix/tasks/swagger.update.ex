@@ -91,7 +91,7 @@ defmodule Mix.Tasks.Swagger.Update do
     |> Map.update!(:paths, &with_auth_tags(&1, router, tags?, scheme))
     |> infer_requests(router)
     |> declare_types(router, error)
-    |> typed(router, scheme: scheme, scopes: ImmSpecNSwag.get(:scopes, app))
+    |> typed(router, scheme: scheme, scopes: ImmSpecNSwag.get(:scopes, app), error: error)
     |> Headers.apply(
       response: ImmSpecNSwag.get(:response_headers, app),
       request: ImmSpecNSwag.get(:request_headers, app)

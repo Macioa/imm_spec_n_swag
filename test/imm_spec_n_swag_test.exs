@@ -41,6 +41,25 @@ defmodule ImmSpecNSwagTest do
       assert Auth.operation(%{}, :user).security == [%{"auth" => []}]
     end
 
+    test "documents the 401 of signed-out callers and the 403 of callers without access" do
+      error = %{"$ref" => "#/components/schemas/Err.t"}
+      op = %{responses: %{"200" => %{description: "Success"}, "403" => %{description: "Kept"}}}
+
+      assert Auth.operation(op, :public, error: error).responses |> Map.keys() == ["200", "403"]
+
+      user = Auth.operation(%{responses: %{}}, :user, error: error).responses
+      assert user["401"].content["application/json"].schema == error
+      refute Map.has_key?(user, "403")
+
+      owned = Auth.operation(%{responses: %{}}, [owner: [account: :current]], error: error)
+      refute Map.has_key?(owned.responses, "403")
+
+      scoped = Auth.operation(op, [scopes: ["x"]], error: error).responses
+      assert scoped["401"].description == "Unauthorized"
+      assert scoped["403"] == %{description: "Kept"}
+      assert Auth.operation(%{}, role: :admin).responses["403"] == %{description: "Forbidden"}
+    end
+
     test "ImmAccess maps RequireAccess access names to scopes" do
       declaration = [access: [tag: "notes:read", group: :editors], owner: [account: :current]]
       assert ImmAccess.scopes(declaration) == ["tag:notes:read", "group:editors"]
@@ -56,6 +75,11 @@ defmodule ImmSpecNSwagTest do
       {schema, components} = Typespec.return_schema(NoteJSON, :show, %{})
       assert is_map(schema)
       assert Jason.encode!({schema, components} |> Tuple.to_list()) =~ "title"
+    end
+
+    test "a custom Ecto type is typed as the type it stores" do
+      assert ImmSpecNSwag.Fixtures.Tagged.__schema__(:type, :ref) == Ecto.UUID
+      assert :ref in ImmSpecNSwag.Requests.filter_fields(ImmSpecNSwag.Fixtures.Tagged)
     end
 
     test "docs and short names" do

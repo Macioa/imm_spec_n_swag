@@ -38,3 +38,14 @@ defmodule ImmSpecNSwag.Fixtures.NoteController do
 
   def undeclared(conn, _params), do: json(conn, %{})
 end
+
+defmodule ImmSpecNSwag.Fixtures.Tagged do
+  @moduledoc "A schema with a custom Ecto type and a list field."
+  use Ecto.Schema
+
+  embedded_schema do
+    field(:name, :string)
+    field(:ref, Ecto.UUID)
+    field(:labels, {:array, :string})
+  end
+end

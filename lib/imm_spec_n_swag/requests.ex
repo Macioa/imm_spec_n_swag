@@ -472,7 +472,7 @@ defmodule ImmSpecNSwag.Requests do
        ) do
     {value, env, reads} = eval(subject, env, context)
     schema = Source.resolve(parts, context.source.aliases)
-    {[], env, reads ++ cast_fields(value, schema, filters(schema), [])}
+    {[], env, reads ++ cast_fields(value, schema, filter_fields(schema), [])}
   end
 
   defp call({module, :cast}, [subject, given, fields | _], env, context)
@@ -545,7 +545,9 @@ defmodule ImmSpecNSwag.Requests do
   defp ecto_schema?(module),
     do: Code.ensure_loaded?(module) and function_exported?(module, :__schema__, 2)
 
-  defp filters(schema) do
+  @doc "The fields of an Ecto schema a list route can filter by: its non-redacted scalar fields."
+  @spec filter_fields(module()) :: [atom()]
+  def filter_fields(schema) do
     case ecto_schema?(schema) do
       true ->
         Enum.filter(
@@ -567,7 +569,23 @@ defmodule ImmSpecNSwag.Requests do
     if many == :many, do: %{type: "array", items: object}, else: object
   end
 
-  defp type_schema(type), do: PhoenixSpec.TypeMapping.to_openapi(type)
+  defp type_schema(Ecto.UUID), do: %{type: "string", format: "uuid"}
+
+  defp type_schema(type) do
+    case PhoenixSpec.TypeMapping.to_openapi(type) do
+      schema when schema == %{} -> custom_type_schema(type) || schema
+      schema -> schema
+    end
+  end
+
+  defp custom_type_schema(type) when is_atom(type) do
+    case Code.ensure_loaded?(type) and function_exported?(type, :type, 0) do
+      true -> type_schema(type.type())
+      false -> nil
+    end
+  end
+
+  defp custom_type_schema(_type), do: nil
 
   defp validated(check, %{source: source, fun: fun}) do
     for name <- reachable(source, [fun], []),

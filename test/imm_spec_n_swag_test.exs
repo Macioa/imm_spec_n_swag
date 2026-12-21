@@ -88,6 +88,16 @@ defmodule ImmSpecNSwagTest do
       assert [%{name: "origin", in: "header", required: false}] = op.parameters
     end
 
+    test "takes a preset module" do
+      spec = %{paths: %{"/x" => %{get: %{responses: %{"200" => %{}}}}}}
+
+      %{paths: %{"/x" => %{get: op}}} =
+        Headers.apply(spec, response: ImmSpecNSwag.ImmHeaders, request: ImmSpecNSwag.ImmHeaders)
+
+      assert Map.has_key?(op.responses["200"].headers, "x-frame-options")
+      assert [%{name: "origin"}] = op.parameters
+    end
+
     test "leaves the spec alone without headers" do
       spec = %{paths: %{"/x" => %{get: %{}}}}
       assert Headers.apply(spec, []) == spec

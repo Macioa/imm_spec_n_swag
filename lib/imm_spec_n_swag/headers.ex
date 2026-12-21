@@ -3,7 +3,9 @@ defmodule ImmSpecNSwag.Headers do
   Documents the headers every response sends and every request may carry, which a router
   cannot show: those an endpoint's plugs set (security headers, cache-control) or read (origin).
 
-  Each header is a name, or `{name, schema}` / `{name, %{schema: ..., description: ...}}`.
+  Each header is a name, or `{name, schema}` / `{name, %{schema: ..., description: ...}}`. A
+  module in place of the list (such as `ImmSpecNSwag.ImmHeaders`) gives them from its
+  `response/0` and `request/0`, so config files can name a preset before it compiles.
 
   ## Examples
 
@@ -16,12 +18,19 @@ defmodule ImmSpecNSwag.Headers do
   @doc "Adds the response and request headers to every operation of a spec."
   @spec apply(map(), keyword()) :: map()
   def apply(spec, opts) do
-    response = opts |> Keyword.get(:response, []) |> Map.new(&response_header/1)
-    request = opts |> Keyword.get(:request, []) |> Enum.map(&request_parameter/1)
+    response = opts |> listed(:response) |> Map.new(&response_header/1)
+    request = opts |> listed(:request) |> Enum.map(&request_parameter/1)
 
     case {map_size(response), request} do
       {0, []} -> spec
       _ -> Map.update!(spec, :paths, &each_operation(&1, response, request))
+    end
+  end
+
+  defp listed(opts, kind) do
+    case Keyword.get(opts, kind, []) do
+      preset when is_atom(preset) and preset != nil -> apply(preset, kind, [])
+      headers -> List.wrap(headers)
     end
   end
 

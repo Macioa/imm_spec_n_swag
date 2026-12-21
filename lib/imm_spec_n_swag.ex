@@ -17,8 +17,8 @@ defmodule ImmSpecNSwag do
   | `:pager` | `nil` | `{module, fun}` splitting paging params; module has `page_opts/0`, `page_params/0` |
   | `:schema_filter` | `nil` | `{module, fun}` filtering params by an Ecto schema's fields |
   | `:imm_auth_tags` | `false` | read controllers' `__auth_tags__/0` as scopes |
-  | `:response_headers` | `[]` | `[{name, schema}]` documented on every response |
-  | `:request_headers` | `[]` | `[{name, schema}]` documented on every operation |
+  | `:response_headers` | `[]` | `[{name, schema}]` or a preset module, documented on every response |
+  | `:request_headers` | `[]` | `[{name, schema}]` or a preset module, documented on every operation |
 
   ## Examples
 
